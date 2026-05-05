@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "musicuploader"
+version = "0.1.0"
+description = "Download SoundCloud / YouTube audio (or pick a local MP3) and push it into the macOS Apple Music app, which syncs to Apple Music on iOS via iCloud Music Library."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Davide Capurr" }]
+classifiers = [
+    "Environment :: MacOS X",
+    "Operating System :: MacOS :: MacOS X",
+    "Programming Language :: Python :: 3.11",
+    "Topic :: Multimedia :: Sound/Audio",
+]
+dependencies = [
+    "PySide6>=6.6",
+    "yt-dlp>=2024.5.27",
+    "mutagen>=1.47",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-qt>=4.4",
+    "py2app>=0.28; sys_platform == 'darwin'",
+]
+
+[project.scripts]
+musicuploader = "musicuploader.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+musicuploader = ["resources/*.applescript", "resources/*.qss", "resources/*.icns"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
