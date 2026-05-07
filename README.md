@@ -100,16 +100,33 @@ used, but Apple isn't a gatekeeper.
 ```
 URL ──► yt-dlp + ffmpeg ──► MP3 ─┐
                                  ├──► mutagen (ID3v2.4 + cover art) ──► osascript "Music" add ──► iCloud sync ──► iPhone
-local MP3 ──────────────────────┘
+local MP3 / folder ─────────────┘
 ```
 
-1. You paste a SoundCloud / YouTube URL or drop an MP3 onto the window.
-2. `yt-dlp` fetches the best audio stream and `ffmpeg` transcodes to 192 kbps MP3
-   (local MP3s skip this step and are copied as-is).
+1. You paste a SoundCloud / YouTube URL, drop an MP3 onto the window, or
+   drop an entire folder (recursively scanned).
+2. `yt-dlp` fetches the best audio stream and `ffmpeg` transcodes to
+   192 kbps MP3 (local MP3s skip this step and are copied as-is).
 3. `mutagen` writes ID3v2.4 tags + embedded cover art.
-4. An AppleScript invocation (`osascript`) tells the Music app to `add` the file.
-5. Music uploads the track to iCloud Music Library; within a couple of minutes
-   it appears in Apple Music on every device signed into the same Apple ID.
+4. (Optional) **Review each track before adding** pauses the queue so you
+   can edit title / artist / album / cover art via the in-app dialog.
+5. An AppleScript invocation (`osascript`) tells the Music app to `add` the
+   file.
+6. Music uploads the track to iCloud Music Library; within a couple of
+   minutes it appears in Apple Music on every device signed into the same
+   Apple ID.
+
+## In the app
+
+- **Paste-URL field** — accepts SoundCloud, YouTube, and ~1000 other sites
+  yt-dlp supports. Multiple URLs separated by spaces / newlines are queued.
+- **Drop zone** — drop one or many MP3 files, *or* whole folders.
+  Subfolders are walked recursively. Click the zone to open a file picker.
+- **Review each track** — toggle to edit metadata before importing. When on,
+  every job pauses after tagging; the row exposes "Edit" + "Add" buttons.
+- **Setup** (toolbar button) — opens a panel that checks ffmpeg, the Music
+  app, iCloud Music Library, and Automation permission, and offers a
+  one-click fix for each problem.
 
 ## Caveats
 

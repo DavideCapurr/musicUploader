@@ -12,6 +12,7 @@ class JobStatus(str, Enum):
     QUEUED = "queued"
     DOWNLOADING = "downloading"
     TAGGING = "tagging"
+    REVIEW = "review"          # waiting for the user to confirm/edit metadata
     IMPORTING = "importing"
     DONE = "done"
     FAILED = "failed"
@@ -35,6 +36,7 @@ class Job:
 
     source: str
     is_local_file: bool = False
+    review_required: bool = False  # pause at REVIEW so the user can edit tags
     id: str = field(default_factory=lambda: uuid4().hex[:8])
     status: JobStatus = JobStatus.QUEUED
     progress: float = 0.0
