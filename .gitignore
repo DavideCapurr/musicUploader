@@ -11,5 +11,12 @@ venv/
 .pytest_cache/
 .mypy_cache/
 .DS_Store
-src/musicuploader/vendor/yt-dlp
-src/musicuploader/vendor/ffmpeg
+
+# bundled native binaries — fetched by scripts/fetch_ffmpeg.sh, not committed
+src/musicuploader/vendor/*
+!src/musicuploader/vendor/.gitkeep
+
+# notarization artefacts
+*.dmg
+*.zip
+notarization-history.json

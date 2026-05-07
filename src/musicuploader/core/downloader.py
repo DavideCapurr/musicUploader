@@ -17,7 +17,7 @@ from typing import Callable, Optional
 
 from mutagen import File as MutagenFile
 
-from ..paths import inbox_dir
+from ..paths import inbox_dir, vendor_binary
 from .models import Track
 
 log = logging.getLogger(__name__)
@@ -116,6 +116,12 @@ def _ytdlp_download(url: str, progress_cb: Optional[ProgressCb]) -> _DLResult:
             {"key": "EmbedThumbnail"},
         ],
     }
+    # Pin yt-dlp to the ffmpeg we ship inside the .app bundle so users don't
+    # need Homebrew. `ffmpeg_location` accepts the directory containing both
+    # ffmpeg and ffprobe.
+    ffmpeg = vendor_binary("ffmpeg")
+    if ffmpeg:
+        opts["ffmpeg_location"] = str(Path(ffmpeg).parent)
 
     try:
         with YoutubeDL(opts) as ydl:

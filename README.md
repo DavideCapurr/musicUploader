@@ -33,9 +33,67 @@ bash scripts/build_app.sh
 open dist/MusicUploader.app
 ```
 
+This bundles a static `ffmpeg` + `ffprobe` inside the `.app`, so the
+distributed build doesn't need Homebrew on the target machine.
+
 The first time the app tries to talk to Music, macOS will prompt for **Automation**
 permission. If you accidentally deny it, re-enable it under
 *System Settings → Privacy & Security → Automation → MusicUploader → Music*.
+
+## Distribution (Developer ID, notarized)
+
+For shipping the app outside the Mac App Store — signed with Developer ID and
+notarized so any Mac will run it without Gatekeeper warnings:
+
+### One-time prerequisites
+
+1. An **Apple Developer Program** membership ($99/yr).
+2. A **Developer ID Application** certificate installed in your Keychain
+   (Xcode → Settings → Accounts → Manage Certificates → "+").
+3. An **app-specific password** for `notarytool`
+   ([appleid.apple.com](https://appleid.apple.com) → Sign-In and Security →
+   App-Specific Passwords).
+
+### Build + sign + notarize + DMG
+
+```bash
+# 1. Build the .app
+bash scripts/build_app.sh
+
+# 2. Export the credentials notarytool needs
+export DEVELOPER_ID_APP="Developer ID Application: Davide Capurro (XXXXXXXXXX)"
+export APPLE_ID="you@example.com"
+export APPLE_TEAM_ID="XXXXXXXXXX"            # 10-char team ID
+export APPLE_APP_PASSWORD="abcd-efgh-ijkl-mnop"
+
+# 3. Sign every nested binary with hardened runtime, submit to Apple's
+#    notary service, staple the ticket, and produce a signed DMG.
+bash scripts/sign_and_notarize.sh
+```
+
+Output: `dist/MusicUploader.dmg` — distribute this anywhere (your site, GitHub
+releases, etc.). The first launch on any Mac will succeed without the
+"unidentified developer" warning.
+
+### What the sign+notarize script does
+
+1. Walks the `.app` bottom-up and re-signs every `.dylib`, `.so`, framework,
+   and helper binary (`ffmpeg`, `ffprobe`, the Python interpreter) with the
+   hardened runtime enabled.
+2. Signs the outer `.app` with the entitlements in
+   `packaging/entitlements.plist`.
+3. Submits a zip of the bundle to `xcrun notarytool` and waits for Apple's
+   reply (typically 1–10 min).
+4. Staples the notarization ticket so the app verifies offline.
+5. Builds a UDZO DMG, signs it, notarizes it, and staples it as well.
+
+### Why no Mac App Store
+
+The Mac App Store would reject this app under **Review Guideline 5.2**
+(violating SoundCloud / YouTube terms of service) and **5.2.5**
+(facilitating copyright infringement). Direct Developer-ID distribution has
+no review process — you take on the legal responsibility for how the app is
+used, but Apple isn't a gatekeeper.
 
 ## How it works
 

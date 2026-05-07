@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!--
+        Hardened-runtime entitlements for Developer-ID notarized distribution.
+        We are NOT sandboxed — sandbox would forbid the osascript handoff that
+        is the whole point of the app. Notarization works fine without sandbox
+        as long as the hardened runtime is enabled on every nested binary.
+    -->
+
+    <!-- Python interpreters and PyInstaller-style bundles need to mark pages
+         executable at runtime; without this, .pyc execution traps. -->
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+
+    <!-- Qt and PySide6 load dynamic libraries that aren't signed by us.
+         Without this, dyld refuses to load them under hardened runtime. -->
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+
+    <!-- yt-dlp inspects the environment (HTTP_PROXY, etc.); some Python
+         libraries also rely on DYLD_* vars during init. -->
+    <key>com.apple.security.cs.allow-dyld-environment-variables</key>
+    <true/>
+</dict>
+</plist>

@@ -37,7 +37,12 @@ musicuploader = "musicuploader.app:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-musicuploader = ["resources/*.applescript", "resources/*.qss", "resources/*.icns"]
+musicuploader = [
+    "resources/*.applescript",
+    "resources/*.qss",
+    "resources/*.icns",
+    "vendor/*",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
