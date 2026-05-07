@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Download SoundCloud / YouTube audio (or pick a local MP3) and push it into the macOS Apple Music app, which syncs to Apple Music on iOS via iCloud Music Library."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
 authors = [{ name = "Davide Capurr" }]
 classifiers = [
     "Environment :: MacOS X",

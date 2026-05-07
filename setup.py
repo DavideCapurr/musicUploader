@@ -42,6 +42,8 @@ OPTIONS = {
 setup(
     app=APP,
     name="MusicUploader",
+    # py2app >= 0.28 does not support install_requires; runtime deps are
+    # managed by pip (pyproject.toml) and bundled by py2app itself.
+    install_requires=[],
     options={"py2app": {k: v for k, v in OPTIONS.items() if v is not None}},
-    setup_requires=["py2app"],
 )
