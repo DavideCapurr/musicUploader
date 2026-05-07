@@ -15,14 +15,20 @@
 # Result:
 #   dist/MusicUploader.app    (signed, notarized, stapled)
 #   dist/MusicUploader.dmg    (signed, notarized, stapled — distribute this)
+#
+# iCloud Drive note:
+#   If the project lives under ~/Library/Mobile Documents (iCloud Drive),
+#   iCloud continuously re-attaches xattrs that codesign refuses to sign.
+#   To work around this we copy the .app to a temp dir on local disk,
+#   do all signing/notarization/DMG work there, and copy the results back.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-APP="dist/MusicUploader.app"
-DMG="dist/MusicUploader.dmg"
-ENTITLEMENTS="packaging/entitlements.plist"
+APP_FINAL="$ROOT/dist/MusicUploader.app"
+DMG_FINAL="$ROOT/dist/MusicUploader.dmg"
+ENTITLEMENTS="$ROOT/packaging/entitlements.plist"
 
 # ── prerequisites ───────────────────────────────────────────────────
 
@@ -31,8 +37,8 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
     exit 1
 fi
 
-if [[ ! -d "$APP" ]]; then
-    echo "ERROR: $APP not found. Run scripts/build_app.sh first." >&2
+if [[ ! -d "$APP_FINAL" ]]; then
+    echo "ERROR: $APP_FINAL not found. Run scripts/build_app.sh first." >&2
     exit 1
 fi
 
@@ -41,15 +47,16 @@ fi
 : "${APPLE_TEAM_ID:?set APPLE_TEAM_ID env var}"
 : "${APPLE_APP_PASSWORD:?set APPLE_APP_PASSWORD env var (app-specific password)}"
 
-# ── 0. Strip extended attributes ────────────────────────────────────
-#
-# iCloud Drive, AirDrop, browsers and Finder all add xattrs like
-# com.apple.metadata, com.apple.quarantine, com.apple.FinderInfo. codesign
-# refuses to sign anything with a resource fork or FinderInfo, hence the
-# "resource fork, Finder information, or similar detritus not allowed"
-# error. Building inside iCloud Drive triggers this every time.
+# ── 0. Move the bundle to local disk to escape iCloud xattr churn ───
 
-echo "→ stripping extended attributes from the bundle"
+WORK="$(mktemp -d -t musicuploader-sign)"
+trap 'rm -rf "$WORK"' EXIT
+
+APP="$WORK/MusicUploader.app"
+DMG="$WORK/MusicUploader.dmg"
+
+echo "→ copying bundle to $WORK (out of iCloud Drive)"
+cp -R "$APP_FINAL" "$APP"
 xattr -cr "$APP"
 
 # ── 1. Codesign every nested binary, deepest-first ──────────────────
@@ -61,12 +68,14 @@ xattr -cr "$APP"
 
 echo "→ signing nested binaries"
 sign_one() {
+    xattr -c "$1" 2>/dev/null || true
     codesign --force \
              --options runtime \
              --timestamp \
              --sign "$DEVELOPER_ID_APP" \
              "$1" >/dev/null 2>&1 || {
         echo "   FAILED: $1" >&2
+        xattr -c "$1" 2>/dev/null || true
         codesign --force --options runtime --timestamp --sign "$DEVELOPER_ID_APP" "$1"
     }
 }
@@ -84,6 +93,7 @@ done < <(find "$APP" -type d -name '*.framework' | awk '{ print length, $0 }' | 
 # ── 2. Sign the outer app bundle with entitlements ──────────────────
 
 echo "→ signing $APP with entitlements"
+xattr -cr "$APP"
 codesign --force \
          --options runtime \
          --timestamp \
@@ -96,9 +106,8 @@ codesign --verify --deep --strict --verbose=2 "$APP"
 
 # ── 3. Submit to Apple notary service ───────────────────────────────
 
-ZIP="dist/MusicUploader-for-notary.zip"
+ZIP="$WORK/MusicUploader-for-notary.zip"
 echo "→ zipping for notarization"
-rm -f "$ZIP"
 ditto -c -k --keepParent "$APP" "$ZIP"
 
 echo "→ submitting to notary (this can take 1–10 min)"
@@ -107,8 +116,6 @@ xcrun notarytool submit "$ZIP" \
     --team-id "$APPLE_TEAM_ID" \
     --password "$APPLE_APP_PASSWORD" \
     --wait
-
-rm -f "$ZIP"
 
 # ── 4. Staple the notarization ticket onto the bundle ───────────────
 
@@ -119,7 +126,6 @@ xcrun stapler validate "$APP"
 # ── 5. Build the DMG ────────────────────────────────────────────────
 
 echo "→ creating $DMG"
-rm -f "$DMG"
 hdiutil create \
     -volname MusicUploader \
     -srcfolder "$APP" \
@@ -127,7 +133,6 @@ hdiutil create \
     -format UDZO \
     "$DMG"
 
-# Sign + notarize the DMG too so Gatekeeper trusts it on first download.
 echo "→ signing DMG"
 codesign --force --sign "$DEVELOPER_ID_APP" --timestamp "$DMG"
 
@@ -141,6 +146,16 @@ xcrun notarytool submit "$DMG" \
 xcrun stapler staple "$DMG"
 xcrun stapler validate "$DMG"
 
+# ── 6. Copy results back into the project's dist/ ───────────────────
+
+echo "→ copying signed artefacts back to $ROOT/dist/"
+mkdir -p "$ROOT/dist"
+rm -rf "$APP_FINAL"
+cp -R "$APP" "$APP_FINAL"
+cp "$DMG" "$DMG_FINAL"
+
 echo
-echo "✓ Distribution-ready: $DMG"
-echo "  Upload it anywhere; macOS Gatekeeper will accept it on any Mac."
+echo "✓ Distribution-ready:"
+echo "    $APP_FINAL"
+echo "    $DMG_FINAL"
+echo "  Upload the DMG anywhere; macOS Gatekeeper will accept it on any Mac."
