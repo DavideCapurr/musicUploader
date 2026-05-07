@@ -23,7 +23,32 @@ if [[ ! -x src/musicuploader/vendor/ffmpeg ]]; then
 fi
 
 rm -rf build dist
+
+# py2app >= 0.28 refuses to build if `install_requires` is set on the
+# Distribution. setuptools auto-populates it from pyproject.toml's
+# `dependencies`, and there is no clean way to suppress that from setup.py
+# alone. So we hide pyproject.toml for the duration of the py2app run; setup.py
+# is self-contained, so the build doesn't need it. The trap restores the file
+# even if py2app crashes.
+HIDDEN=""
+if [[ -f pyproject.toml ]]; then
+    mv pyproject.toml .pyproject.toml.during-build
+    HIDDEN=".pyproject.toml.during-build"
+    cleanup() {
+        if [[ -n "$HIDDEN" && -f "$HIDDEN" ]]; then
+            mv -f "$HIDDEN" pyproject.toml
+        fi
+    }
+    trap cleanup EXIT INT TERM
+fi
+
 python setup.py py2app
+
+# Manually restore now (the trap will also fire on success but is a no-op).
+if [[ -n "$HIDDEN" && -f "$HIDDEN" ]]; then
+    mv -f "$HIDDEN" pyproject.toml
+    HIDDEN=""
+fi
 
 echo
 echo "✓ Built dist/MusicUploader.app"
