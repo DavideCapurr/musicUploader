@@ -41,6 +41,17 @@ fi
 : "${APPLE_TEAM_ID:?set APPLE_TEAM_ID env var}"
 : "${APPLE_APP_PASSWORD:?set APPLE_APP_PASSWORD env var (app-specific password)}"
 
+# ── 0. Strip extended attributes ────────────────────────────────────
+#
+# iCloud Drive, AirDrop, browsers and Finder all add xattrs like
+# com.apple.metadata, com.apple.quarantine, com.apple.FinderInfo. codesign
+# refuses to sign anything with a resource fork or FinderInfo, hence the
+# "resource fork, Finder information, or similar detritus not allowed"
+# error. Building inside iCloud Drive triggers this every time.
+
+echo "→ stripping extended attributes from the bundle"
+xattr -cr "$APP"
+
 # ── 1. Codesign every nested binary, deepest-first ──────────────────
 #
 # Apple requires every native executable, dylib, .so, and framework inside
