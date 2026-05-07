@@ -28,6 +28,7 @@ from ..core.pipeline import JobQueue
 from . import styles
 from .edit_dialog import EditDialog
 from .job_widget import JobWidget
+from .search_dialog import SearchDialog
 from .setup_dialog import SetupDialog
 
 log = logging.getLogger(__name__)
@@ -146,8 +147,9 @@ class MainWindow(QMainWindow):
         outer.addLayout(header)
 
         subtitle = QLabel(
-            "Paste a SoundCloud or YouTube URL, or drop MP3 files / folders. "
-            "Tracks land in the Music app and sync to your iPhone via iCloud."
+            "Paste a SoundCloud or YouTube URL, search SoundCloud, or drop "
+            "MP3 files / folders. Tracks land in the Music app and sync to "
+            "your iPhone via iCloud."
         )
         subtitle.setObjectName("SubtitleLabel")
         subtitle.setWordWrap(True)
@@ -163,10 +165,14 @@ class MainWindow(QMainWindow):
         self.url_field.setPlaceholderText("Paste a SoundCloud or YouTube URL…")
         self.url_field.setStyleSheet("border: none; background: transparent;")
         self.url_field.returnPressed.connect(self._submit_url)
+        search_btn = QPushButton("Search SoundCloud")
+        search_btn.setToolTip("Search SoundCloud and pick tracks to add")
+        search_btn.clicked.connect(self._open_search)
         add_btn = QPushButton("Add")
         add_btn.setObjectName("PrimaryButton")
         add_btn.clicked.connect(self._submit_url)
         url_layout.addWidget(self.url_field, 1)
+        url_layout.addWidget(search_btn)
         url_layout.addWidget(add_btn)
         outer.addWidget(url_card)
 
@@ -225,6 +231,17 @@ class MainWindow(QMainWindow):
 
     def _open_setup(self) -> None:
         SetupDialog(self).exec()
+
+    def _open_search(self) -> None:
+        dialog = SearchDialog(self)
+        if dialog.exec() == SearchDialog.DialogCode.Accepted:
+            for url in dialog.selected_urls():
+                self._enqueue(Job(
+                    source=url,
+                    is_local_file=False,
+                    review_required=self._review_checkbox.isChecked(),
+                    label=url,
+                ))
 
     # ── job submission ───────────────────────────────────────────────
 
